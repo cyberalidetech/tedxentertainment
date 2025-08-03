@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign Up - TEDS Entertainment</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <div class="signup-main">
+    <section class="signup-card">
+      <div class="logo">
+        <img src="images/logo.jpg" alt="TEDS Entertainment Logo" />
+      </div>
+      <h2>Create Your Account</h2>
+      <form id="signup-form" class="signup-form">
+        <div class="form-group">
+          <label for="full-name">Full Name</label>
+          <input type="text" id="full-name" name="full-name" placeholder="Your name" required/>
+        </div>
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" placeholder="you@email.com" required/>
+        </div>
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" placeholder="Choose a username" required/>
+        </div>
+        <div class="form-group password-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="Create a password" required minlength="8"/>
+        </div>
+        <div class="form-group">
+          <label for="confirm-password">Confirm Password</label>
+          <input type="password" id="confirm-password" name="confirm-password" placeholder="Repeat your password" required minlength="8"/>
+        </div>
+        <div class="form-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="terms" name="terms" required/> I agree to the <a href="#">Terms & Privacy</a>
+          </label>
+        </div>
+        <button type="submit" class="btn-primary">Sign Up</button>
+        <div id="msg" class="msg" style="margin-top:12px; font-size:14px; min-height:18px;"></div>
+      </form>
+      <p class="login-link">Already have an account? <a href="login.html">Log in</a></p>
+    </section>
+  </div>
+  <footer class="signup-footer">
+    &copy; 2025 TEDS Entertainment. All rights reserved.
+  </footer>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.7.0/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from "https://www.gstatic.com/firebasejs/9.7.0/firebase-auth.js";
+    import { getFirestore, doc, setDoc, query, getDocs, collection, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.7.0/firebase-firestore.js";
+    const firebaseConfig = {/* YOUR FIREBASE CONFIG HERE! */};
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const form = document.getElementById('signup-form');
+    const msg = document.getElementById('msg');
+    function showMessage(txt, type=''){ msg.textContent = txt || ''; msg.style.color = type==='error' ? '#e53935' : type==='success' ? '#2e7d32' : '#333'; };
+    async function usernameExists(username){
+      const snap = await getDocs(query(collection(db, 'users'), where('username', '==', username.toLowerCase())));
+      return !snap.empty;
+    }
+    form.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const fullName = form['full-name'].value.trim();
+      const email = form['email'].value.trim();
+      const username = form['username'].value.trim();
+      const password = form['password'].value;
+      const confirmPassword = form['confirm-password'].value;
+      const terms = form['terms'].checked;
+      if(password.length<8){ showMessage('Password at least 8 chars','error'); return; }
+      if(password!==confirmPassword){ showMessage('Passwords do not match!','error'); return; }
+      if(!terms){ showMessage('You must agree to Terms & Privacy','error'); return; }
+      if(await usernameExists(username)){ showMessage('Username is already taken.','error'); return;}
+      showMessage('Creating your account...');
+      try {
+        const { user } = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(user, { displayName: fullName });
+        await setDoc(doc(db,"users",user.uid),{
+          uid:user.uid, email:user.email, displayName:fullName, username:username.toLowerCase(),
+          emailVerified: false, createdAt: serverTimestamp()
+        });
+        await sendEmailVerification(user);
+        showMessage('Verification email sent. Please check your inbox.','success');
+        setTimeout(()=>{ window.location.href = "verifymail.html?email="+encodeURIComponent(email); },1500);
+      } catch(err) { showMessage(err.message,'error'); }
+    });
+  </script>
+</body>
+</html>
